@@ -10,7 +10,7 @@ Build first for a personal Gitalb CI/CD solution, this docker image is capable o
 ## Tools versions 
 - Java **21** (OpenJDK)
 - Android **API 37.2** (Android 17), build-tools **37.0.0** and **36.0.0**, command-line tools **24.0**
-- Node latest LTS (**26.15.1**) amd64, npm **11.21.3**, Yarn **1.22.22**
+- Node **26** LTS (**26.15.1** in `2.0.0`) amd64, npm **11.21.3**, Yarn **1.22.22**
 - Gradle **9.9.4**
 - Debian **13** (Trixie)
 

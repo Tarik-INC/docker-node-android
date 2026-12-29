@@ -1,4 +1,4 @@
-FROM node:26.15.1-trixie
+FROM node:26-trixie
 
 # https://developer.android.com/studio#command-line-tools-only
 ARG CMDLINE_TOOLS_VERSION=17093898
