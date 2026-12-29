@@ -1,42 +1,55 @@
-FROM node:lts-buster
+FROM node:26.15.1-trixie
 
-ENV ANDROID_SDK_ROOT=/opt/android-sdk
-ENV PATH=${PATH}:${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin:${ANDROID_SDK_ROOT}/platform-tools
+# https://developer.android.com/studio#command-line-tools-only
+ARG CMDLINE_TOOLS_VERSION=17093898
+ARG CMDLINE_TOOLS_SHA1=004febf4fc1c08a429c3a8bb9811ce5b48c69652
+# https://gradle.org/releases
+ARG GRADLE_VERSION=9.9.4
+ARG ANDROID_PLATFORM=37.2
+ARG ANDROID_BUILD_TOOLS=37.0.0
+# Default build-tools of Android Gradle Plugin 9.5, preinstalled to avoid a download on every build
+ARG AGP_BUILD_TOOLS=36.0.0
+# Not bundled with the Node images anymore
+ARG YARN_VERSION=1.22.22
+
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=${ANDROID_HOME}
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+ENV PATH=${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools:/opt/gradle/bin
 
 
-RUN apt-get update && apt-get upgrade && apt-get install -y \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
   bash \
   curl \
   unzip \
   wget \
-  gradle
-
-RUN wget https://download.java.net/java/GA/jdk17.0.2/dfd4a8d0985749f896bed50d7138ee7f/8/GPL/openjdk-17.0.2_linux-x64_bin.tar.gz \
-  && tar xvf openjdk-17.0.2_linux-x64_bin.tar.gz \
-  && mv jdk-17*/ /opt/jdk17 \
+  openjdk-21-jdk-headless \
+  && apt-get clean \
   && rm -rf /var/lib/apt/lists/*
 
-ENV JAVA_HOME=/opt/jdk17
-ENV PATH=${PATH}:${JAVA_HOME}/bin
+RUN npm install -g yarn@${YARN_VERSION} && npm cache clean --force
 
 
-RUN mkdir -p ${ANDROID_SDK_ROOT}/cmdline-tools \
-  && cd ${ANDROID_SDK_ROOT}/cmdline-tools \
-  && wget https://dl.google.com/android/repository/commandlinetools-linux-10406996_latest.zip -O commandlinetools.zip \
-  && unzip commandlinetools.zip -d ${ANDROID_SDK_ROOT}/cmdline-tools \
-  && mv ${ANDROID_SDK_ROOT}/cmdline-tools/cmdline-tools ${ANDROID_SDK_ROOT}/cmdline-tools/latest \
-  && rm commandlinetools.zip
-
-RUN yes | sdkmanager --licenses
+RUN wget -q https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -O /tmp/gradle.zip \
+  && echo "$(curl -fsSL https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip.sha256)  /tmp/gradle.zip" | sha256sum -c - \
+  && unzip -q /tmp/gradle.zip -d /opt \
+  && mv /opt/gradle-${GRADLE_VERSION} /opt/gradle \
+  && rm /tmp/gradle.zip
 
 
-RUN sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.1"
+RUN mkdir -p ${ANDROID_HOME}/cmdline-tools \
+  && wget -q https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_VERSION}_latest.zip -O /tmp/cmdline-tools.zip \
+  && echo "${CMDLINE_TOOLS_SHA1}  /tmp/cmdline-tools.zip" | sha1sum -c - \
+  && unzip -q /tmp/cmdline-tools.zip -d ${ANDROID_HOME}/cmdline-tools \
+  && mv ${ANDROID_HOME}/cmdline-tools/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest \
+  && rm /tmp/cmdline-tools.zip
 
-#clean apt get
-RUN apt-get autoremove -y && \
-  apt-get clean
+RUN yes | sdkmanager --licenses > /dev/null
 
-RUN node -v && npm -v && java -version && sdkmanager --list
+
+RUN sdkmanager "platform-tools" "platforms;android-${ANDROID_PLATFORM}" "build-tools;${ANDROID_BUILD_TOOLS}" "build-tools;${AGP_BUILD_TOOLS}"
+
+RUN node -v && npm -v && yarn -v && java -version && gradle -v && sdkmanager --list_installed
 
 WORKDIR /workspace
 
